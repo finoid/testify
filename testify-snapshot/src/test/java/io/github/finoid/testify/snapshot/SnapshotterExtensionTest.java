@@ -26,6 +26,15 @@ class SnapshotterExtensionTest {
             .snapshot(new User(1, "John"));
     }
 
+    @Test
+    void givenScenarioAndMaskedFields_whenUserSnapshottedAsJson_thenAllFieldsMasked(Snapshotter snapshotter) {
+        snapshotter.json()
+            .withScenario("masked")
+            .withMaskedField("$[0].id")
+            .withMaskedField("$[0].name")
+            .snapshot(new User(1, "John"));
+    }
+
     record User(int id, String name) {
     }
 }

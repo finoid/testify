@@ -15,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.util.MultiValueMap;
 import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.PropertyNamingStrategies;
+import tools.jackson.databind.json.JsonMapper;
 
 class CustomApiTest extends ApiTest {
     @Autowired
@@ -88,8 +90,65 @@ class CustomApiTest extends ApiTest {
         Assertions.assertEquals(new RequestInfo(null, java.util.List.of("Ada", "admin", "auditor"), null), result.deserializedOrNull());
     }
 
+    @Test
+    void givenSharedDsl_whenConfiguredByTest_thenSharedDslIsNotMutated() {
+        dsl.controller(new ExampleController());
+
+        var httpRequestSpec = RequestSpec.get("/v1/helloJson")
+            .andExpect()
+            .status(HttpStatus.NOT_FOUND)
+            .responseOfString();
+
+        dsl.toHttpAsserter()
+            .perform(httpRequestSpec);
+    }
+
+    @Test
+    void givenCustomJsonMapper_whenRequestAndJsonResponse_thenControllerUsesCustomJsonMapper() {
+        var asserter = dsl.controller(new ExampleController())
+            .objectMapper(JsonMapper.builder()
+                .propertyNamingStrategy(PropertyNamingStrategies.SNAKE_CASE)
+                .build())
+            .toHttpAsserter();
+
+        var httpRequestSpec = RequestSpec.get("/v1/person")
+            .andExpect()
+            .status(HttpStatus.OK)
+            .responseOfString();
+
+        var result = asserter.perform(httpRequestSpec);
+
+        Assertions.assertEquals("{\"first_name\":\"Ada\"}", result.stringOrNull());
+    }
+
+    @Test
+    void givenNonAsciiJsonResponse_whenRequest_thenResponseDecodedAsUtf8() {
+        var asserter = dsl.controller(new ExampleController())
+            .toHttpAsserter();
+
+        var httpRequestSpec = RequestSpec.get("/v1/helloNonAscii")
+            .andExpect()
+            .status(HttpStatus.OK)
+            .responseOf(new TypeReference<User>() {
+            });
+
+        var result = asserter.perform(httpRequestSpec);
+
+        Assertions.assertEquals(new User(1, "Åsa Öberg"), result.deserializedOrNull());
+    }
+
     @RestController
     static class ExampleController {
+        @RequestMapping("/v1/person")
+        public Person person() {
+            return new Person("Ada");
+        }
+
+        @RequestMapping("/v1/helloNonAscii")
+        public User helloNonAscii() {
+            return new User(1, "Åsa Öberg");
+        }
+
         @RequestMapping("/v1/helloPlain")
         public String helloPlain() {
             return "Hello World!";
@@ -113,6 +172,9 @@ class CustomApiTest extends ApiTest {
     }
 
     record User(int id, String name) {
+    }
+
+    record Person(String firstName) {
     }
 
     record RequestInfo(java.util.List<String> queryTags, java.util.List<String> formValues, String remoteAddress) {

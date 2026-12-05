@@ -11,6 +11,8 @@ import org.springframework.context.ApplicationContextAware;
 import org.springframework.format.support.DefaultFormattingConversionService;
 import org.springframework.format.support.FormattingConversionService;
 import org.springframework.http.converter.HttpMessageConverter;
+import org.springframework.http.converter.HttpMessageConverters;
+import org.springframework.http.converter.json.JacksonJsonHttpMessageConverter;
 import org.springframework.mock.web.MockServletContext;
 import org.springframework.test.web.servlet.setup.AbstractMockMvcBuilder;
 import org.springframework.test.web.servlet.setup.StandaloneMockMvcBuilder;
@@ -45,6 +47,7 @@ import org.springframework.web.servlet.view.DefaultRequestToViewNameTranslator;
 import org.springframework.web.servlet.view.InternalResourceViewResolver;
 import org.springframework.web.util.UrlPathHelper;
 import org.springframework.web.util.pattern.PathPatternParser;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -101,6 +104,8 @@ public class MockMvcBuilder extends AbstractMockMvcBuilder<StandaloneMockMvcBuil
     private Supplier<RequestMappingHandlerMapping> handlerMappingFactory = RequestMappingHandlerMapping::new;
 
     private List<Object> additionalBeans = Collections.emptyList();
+
+    private @Nullable JsonMapper jsonMapper;
 
     /**
      * Protected constructor. Not intended for direct instantiation.
@@ -346,6 +351,17 @@ public class MockMvcBuilder extends AbstractMockMvcBuilder<StandaloneMockMvcBuil
         return this;
     }
 
+    /**
+     * Sets the {@link JsonMapper} used by the default JSON message converter.
+     * Ignored if custom message converters are provided via {@link #setMessageConverters(HttpMessageConverter[])}.
+     *
+     * @param jsonMapper the json mapper
+     */
+    public io.github.finoid.testify.spring.http.servlet.MockMvcBuilder setJsonMapper(@Nullable JsonMapper jsonMapper) {
+        this.jsonMapper = jsonMapper;
+        return this;
+    }
+
     @Override
     protected WebApplicationContext initWebAppContext() {
         MockServletContext servletContext = new MockServletContext();
@@ -474,6 +490,13 @@ public class MockMvcBuilder extends AbstractMockMvcBuilder<StandaloneMockMvcBuil
         @SuppressWarnings("removal")
         protected void configureMessageConverters(List<HttpMessageConverter<?>> converters) {
             converters.addAll(messageConverters);
+        }
+
+        @Override
+        protected void configureMessageConverters(HttpMessageConverters.ServerBuilder builder) {
+            if (jsonMapper != null) {
+                builder.withJsonConverter(new JacksonJsonHttpMessageConverter(jsonMapper));
+            }
         }
 
         @Override

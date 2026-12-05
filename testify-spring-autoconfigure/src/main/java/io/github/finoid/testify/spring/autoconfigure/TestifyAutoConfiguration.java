@@ -8,7 +8,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.test.web.servlet.MockMvc;
 import tools.jackson.databind.ObjectMapper;
 
-@AutoConfiguration
+// Must run after the auto-configurations providing the beans, otherwise @ConditionalOnBean evaluates before they exist
+@AutoConfiguration(afterName = {
+    "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration",
+    "org.springframework.boot.webmvc.test.autoconfigure.MockMvcAutoConfiguration"
+})
 public class TestifyAutoConfiguration {
     @Bean
     @ConditionalOnBean({ObjectMapper.class, MockMvc.class})

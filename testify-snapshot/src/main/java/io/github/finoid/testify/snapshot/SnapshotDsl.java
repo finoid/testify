@@ -4,6 +4,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Stream;
 
 public interface SnapshotDsl {
     /**
@@ -28,7 +29,7 @@ public interface SnapshotDsl {
          * @param scenario the test scenario
          * @return this instance for fluent chaining
          */
-        public SnapshotDsl withScenario(@Nullable final String scenario) {
+        public ScenarioSnapshotDsl withScenario(@Nullable final String scenario) {
             this.scenario = scenario;
 
             return this;
@@ -41,26 +42,32 @@ public interface SnapshotDsl {
     abstract class MaskingSnapshotDsl extends ScenarioSnapshotDsl {
         protected List<String> maskedFieldPaths = Collections.emptyList();
 
-        /**
-         * Configures a single field to be masked.
-         *
-         * @param fieldPath the field path to mask
-         * @return this instance for fluent chaining
-         */
-        public MaskingSnapshotDsl withMaskedField(final String fieldPath) {
-            this.maskedFieldPaths = List.of(fieldPath);
+        @Override
+        public MaskingSnapshotDsl withScenario(@Nullable final String scenario) {
+            super.withScenario(scenario);
 
             return this;
         }
 
         /**
-         * Configures multiple fields to be masked.
+         * Adds a single field to be masked.
+         *
+         * @param fieldPath the field path to mask
+         * @return this instance for fluent chaining
+         */
+        public MaskingSnapshotDsl withMaskedField(final String fieldPath) {
+            return withMaskedFields(List.of(fieldPath));
+        }
+
+        /**
+         * Adds multiple fields to be masked.
          *
          * @param fieldPaths the list of field paths to mask
          * @return this instance for fluent chaining
          */
         public MaskingSnapshotDsl withMaskedFields(final List<String> fieldPaths) {
-            this.maskedFieldPaths = List.copyOf(fieldPaths);
+            this.maskedFieldPaths = Stream.concat(maskedFieldPaths.stream(), fieldPaths.stream())
+                .toList();
 
             return this;
         }
