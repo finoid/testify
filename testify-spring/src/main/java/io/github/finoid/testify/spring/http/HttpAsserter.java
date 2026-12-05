@@ -29,9 +29,9 @@ import org.springframework.validation.Validator;
 import org.springframework.web.servlet.HandlerExceptionResolver;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Collection;
-import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -157,30 +157,51 @@ public final class HttpAsserter {
 
     /**
      * DSL for building up an HTTP asserter.
+     * <p>
+     * Instances are immutable: every configuration method returns a new instance, so a single instance can safely be
+     * shared between tests, including tests running in parallel.
      */
-    public static class HttpAsserterDsl {
-        private ObjectMapper objectMapper = new ObjectMapper();
+    public static final class HttpAsserterDsl {
+        private final ObjectMapper objectMapper;
         @Nullable
-        private Object controller;
-        private Collection<Object> controllerAdvices = Collections.emptyList();
-        private FormattingConversionService conversionService = new DefaultFormattingConversionService();
-        private Collection<HandlerExceptionResolver> handlerExceptionResolvers = Collections.emptyList();
-        private Validator validator = new ValidatorFactoryBean();
-        private Collection<Object> additionalBeans = Collections.emptyList();
-        private Collection<HttpMessageConverter<?>> httpMessageConverters = Collections.emptyList();
+        private final Object controller;
+        private final List<Object> controllerAdvices;
+        @Nullable
+        private final FormattingConversionService conversionService;
+        private final List<HandlerExceptionResolver> handlerExceptionResolvers;
+        @Nullable
+        private final Validator validator;
+        private final List<Object> additionalBeans;
+        private final List<HttpMessageConverter<?>> httpMessageConverters;
 
         private HttpAsserterDsl() {
+            this(new ObjectMapper(), null, List.of(), null, List.of(), null, List.of(), List.of());
         }
 
-        private HttpAsserterDsl(final Object controller) {
+        @SuppressWarnings("ParameterNumber")
+        private HttpAsserterDsl(final ObjectMapper objectMapper,
+                                @Nullable final Object controller,
+                                final List<Object> controllerAdvices,
+                                @Nullable final FormattingConversionService conversionService,
+                                final List<HandlerExceptionResolver> handlerExceptionResolvers,
+                                @Nullable final Validator validator,
+                                final List<Object> additionalBeans,
+                                final List<HttpMessageConverter<?>> httpMessageConverters) {
+            this.objectMapper = objectMapper;
             this.controller = controller;
+            this.controllerAdvices = controllerAdvices;
+            this.conversionService = conversionService;
+            this.handlerExceptionResolvers = handlerExceptionResolvers;
+            this.validator = validator;
+            this.additionalBeans = additionalBeans;
+            this.httpMessageConverters = httpMessageConverters;
         }
 
         /**
          * Starts building a new {@link HttpAsserterDsl} for the given controller.
          */
         public static HttpAsserterDsl ofController(final Object controller) {
-            return new HttpAsserterDsl(controller);
+            return defaultConfiguration().controller(controller);
         }
 
         /**
@@ -190,58 +211,55 @@ public final class HttpAsserter {
             return new HttpAsserterDsl();
         }
 
+        /**
+         * Sets the object mapper used to serialize requests and deserialize responses. If it is a {@link JsonMapper},
+         * it is also used by the controller's JSON message converter, unless custom message converters are provided.
+         */
         public HttpAsserterDsl objectMapper(final ObjectMapper objectMapper) {
-            this.objectMapper = Precondition.nonNull(objectMapper, "Object mapper must not be null");
-
-            return this;
+            return new HttpAsserterDsl(Precondition.nonNull(objectMapper, "Object mapper must not be null"), controller, controllerAdvices,
+                conversionService, handlerExceptionResolvers, validator, additionalBeans, httpMessageConverters);
         }
 
         public HttpAsserterDsl controller(final Object controller) {
-            this.controller = Precondition.nonNull(controller, "Controller must not be null");
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, Precondition.nonNull(controller, "Controller must not be null"), controllerAdvices,
+                conversionService, handlerExceptionResolvers, validator, additionalBeans, httpMessageConverters);
         }
 
         public HttpAsserterDsl controllerAdvices(final Collection<Object> controllerAdvices) {
-            this.controllerAdvices = List.copyOf(Precondition.nonNull(controllerAdvices, "Controller advices must not be null"));
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, controller,
+                List.copyOf(Precondition.nonNull(controllerAdvices, "Controller advices must not be null")),
+                conversionService, handlerExceptionResolvers, validator, additionalBeans, httpMessageConverters);
         }
 
         public HttpAsserterDsl conversionService(final FormattingConversionService conversionService) {
-            this.conversionService = Precondition.nonNull(conversionService, "Conversion service must not be null");
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, controller, controllerAdvices,
+                Precondition.nonNull(conversionService, "Conversion service must not be null"),
+                handlerExceptionResolvers, validator, additionalBeans, httpMessageConverters);
         }
 
         public HttpAsserterDsl handlerExceptionResolvers(final Collection<HandlerExceptionResolver> handlerExceptionResolvers) {
-            this.handlerExceptionResolvers = handlerExceptionResolvers;
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, controller, controllerAdvices, conversionService,
+                List.copyOf(Precondition.nonNull(handlerExceptionResolvers, "Handler exception resolvers must not be null")),
+                validator, additionalBeans, httpMessageConverters);
         }
 
         public HttpAsserterDsl handlerExceptionResolvers(final HandlerExceptionResolver... handlerExceptionResolvers) {
-            this.handlerExceptionResolvers = List.of(handlerExceptionResolvers);
-
-            return this;
+            return handlerExceptionResolvers(List.of(handlerExceptionResolvers));
         }
 
         public HttpAsserterDsl validator(final Validator validator) {
-            this.validator = Precondition.nonNull(validator, "Validator must not be null");
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, controller, controllerAdvices, conversionService, handlerExceptionResolvers,
+                Precondition.nonNull(validator, "Validator must not be null"), additionalBeans, httpMessageConverters);
         }
 
         public HttpAsserterDsl additionalBeans(final Collection<Object> additionalBeans) {
-            this.additionalBeans = List.copyOf(Precondition.nonNull(additionalBeans, "Additional beans must not be null"));
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, controller, controllerAdvices, conversionService, handlerExceptionResolvers, validator,
+                List.copyOf(Precondition.nonNull(additionalBeans, "Additional beans must not be null")), httpMessageConverters);
         }
 
         public HttpAsserterDsl httpMessageConverters(final Collection<HttpMessageConverter<?>> httpMessageConverters) {
-            this.httpMessageConverters = List.copyOf(Precondition.nonNull(httpMessageConverters, "HTTP message converters must not be null"));
-
-            return this;
+            return new HttpAsserterDsl(objectMapper, controller, controllerAdvices, conversionService, handlerExceptionResolvers, validator,
+                additionalBeans, List.copyOf(Precondition.nonNull(httpMessageConverters, "HTTP message converters must not be null")));
         }
 
         /**
@@ -250,11 +268,13 @@ public final class HttpAsserter {
         public HttpAsserter toHttpAsserter() {
             final MockMvcBuilder builder = (controller != null ? new MockMvcBuilder(controller) : new MockMvcBuilder())
                 .setMessageConverters(httpMessageConverters.toArray(HttpMessageConverter[]::new))
+                .setJsonMapper(objectMapper instanceof final JsonMapper jsonMapper ? jsonMapper : null)
                 .setHandlerExceptionResolvers(handlerExceptionResolvers.toArray(HandlerExceptionResolver[]::new))
                 .setControllerAdvice(controllerAdvices.toArray(Object[]::new))
-                .setConversionService(conversionService)
-                .setValidator(validator)
-                .setAdditionalBeans(List.copyOf(additionalBeans));
+                // Defaults are created per build, as the validator is initialized against the built context
+                .setConversionService(conversionService != null ? conversionService : new DefaultFormattingConversionService())
+                .setValidator(validator != null ? validator : new ValidatorFactoryBean())
+                .setAdditionalBeans(additionalBeans);
 
             return new HttpAsserter(builder.build(), objectMapper);
         }

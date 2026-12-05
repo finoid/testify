@@ -59,15 +59,17 @@ public class PostgresContainerExtension implements BeforeAllCallback, AfterAllCa
 
         synchronized (this) {
             if (container == null) {
-                this.container =
-                    new PostgreSQLContainer(configuration.dockerImage)
-                        .withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(
-                            HostConfig.newHostConfig()
-                                .withPortBindings(
-                                    new PortBinding(Ports.Binding.bindPort(configuration.hostPort), new ExposedPort(configuration.containerPort)))
-                        ))
-                        .withDatabaseName(configuration.databaseName)
-                        .withReuse(true);
+                final PostgreSQLContainer newContainer = new PostgreSQLContainer(configuration.dockerImage)
+                    .withDatabaseName(configuration.databaseName)
+                    .withPassword(configuration.password)
+                    .withReuse(configuration.reuse);
+                if (configuration.bindsFixedHostPort()) {
+                    newContainer.withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(
+                        HostConfig.newHostConfig()
+                            .withPortBindings(new PortBinding(Ports.Binding.bindPort(configuration.hostPort), new ExposedPort(configuration.containerPort)))
+                    ));
+                }
+                this.container = newContainer;
             }
             //noinspection DataFlowIssue
             container.start();
@@ -208,10 +210,10 @@ public class PostgresContainerExtension implements BeforeAllCallback, AfterAllCa
     @Getter
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
     public static class Configuration {
-        private static final int DEFAULT_HOST_PORT = 5433;
+        private static final int RANDOM_HOST_PORT = 0;
         private static final int DEFAULT_CONTAINER_PORT = 5432;
 
-        private int hostPort = DEFAULT_HOST_PORT;
+        private int hostPort = RANDOM_HOST_PORT;
         private int containerPort = DEFAULT_CONTAINER_PORT;
         private String databaseName = "test";
         private String password = "Secret1234";
@@ -220,9 +222,10 @@ public class PostgresContainerExtension implements BeforeAllCallback, AfterAllCa
         private boolean reuse = true;
 
         /**
-         * Sets the port on the host to which the container's port will be bound.
+         * Sets a fixed port on the host to which the container's port will be bound. By default, a random free port is
+         * used, which avoids port conflicts; use {@link PostgresContainerExtension#getPort()} or the connection getters to resolve it.
          *
-         * @param hostPort The host port to bind.
+         * @param hostPort The host port to bind, or {@code 0} for a random free port.
          * @return This Configuration object for chaining.
          */
         public Configuration hostPort(final int hostPort) {
@@ -292,12 +295,16 @@ public class PostgresContainerExtension implements BeforeAllCallback, AfterAllCa
             return this;
         }
 
+        private boolean bindsFixedHostPort() {
+            return hostPort != RANDOM_HOST_PORT;
+        }
+
         private void validateSelf() {
             if (containerPort <= 0 || containerPort > 65535) {
                 throw new IllegalArgumentException("containerPort must be in 1..65535");
             }
-            if (hostPort <= 0 || hostPort > 65535) {
-                throw new IllegalArgumentException("hostPort must be in 1..65535");
+            if (hostPort < 0 || hostPort > 65535) {
+                throw new IllegalArgumentException("hostPort must be in 0..65535 (0 for a random free port)");
             }
         }
 

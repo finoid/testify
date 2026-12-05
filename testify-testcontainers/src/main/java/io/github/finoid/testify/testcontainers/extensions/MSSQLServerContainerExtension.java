@@ -60,15 +60,18 @@ public class MSSQLServerContainerExtension implements BeforeAllCallback, AfterAl
 
         synchronized (this) {
             if (container == null) {
-                this.container = new MSSQLServerContainer(configuration.dockerImage)
+                final MSSQLServerContainer newContainer = new MSSQLServerContainer(configuration.dockerImage)
                     .acceptLicense()
                     .withPassword(configuration.password)
-                    .withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(
-                        HostConfig.newHostConfig()
-                            .withPortBindings(new PortBinding(Ports.Binding.bindPort(configuration.hostPort), new ExposedPort(configuration.containerPort)))
-                    ))
                     .withConnectTimeoutSeconds(configuration.connectTimeoutSeconds)
                     .withReuse(configuration.reuse);
+                if (configuration.bindsFixedHostPort()) {
+                    newContainer.withCreateContainerCmdModifier(cmd -> cmd.withHostConfig(
+                        HostConfig.newHostConfig()
+                            .withPortBindings(new PortBinding(Ports.Binding.bindPort(configuration.hostPort), new ExposedPort(configuration.containerPort)))
+                    ));
+                }
+                this.container = newContainer;
             }
             //noinspection DataFlowIssue
             container.start();
@@ -210,11 +213,11 @@ public class MSSQLServerContainerExtension implements BeforeAllCallback, AfterAl
     @Getter
     @NoArgsConstructor(access = AccessLevel.PRIVATE)
     public static class Configuration {
-        private static final int DEFAULT_HOST_PORT = 1434;
+        private static final int RANDOM_HOST_PORT = 0;
         private static final int DEFAULT_CONTAINER_PORT = 1433;
         private static final int DEFAULT_CONNECTION_TIMEOUT_SECONDS = 240;
 
-        private int hostPort = DEFAULT_HOST_PORT;
+        private int hostPort = RANDOM_HOST_PORT;
         private int containerPort = DEFAULT_CONTAINER_PORT;
         private int connectTimeoutSeconds = DEFAULT_CONNECTION_TIMEOUT_SECONDS;
         private String password = "Secret1234";
@@ -223,9 +226,10 @@ public class MSSQLServerContainerExtension implements BeforeAllCallback, AfterAl
         private DockerImageName dockerImage = DockerImageName.parse("mcr.microsoft.com/mssql/server:2022-latest");
 
         /**
-         * Sets the port on the host to which the container's port will be bound.
+         * Sets a fixed port on the host to which the container's port will be bound. By default, a random free port is
+         * used, which avoids port conflicts; use {@link MSSQLServerContainerExtension#getPort()} or the connection getters to resolve it.
          *
-         * @param hostPort The host port to bind.
+         * @param hostPort The host port to bind, or {@code 0} for a random free port.
          * @return This Configuration object for chaining.
          */
         public Configuration hostPort(final int hostPort) {
@@ -296,12 +300,16 @@ public class MSSQLServerContainerExtension implements BeforeAllCallback, AfterAl
             return this;
         }
 
+        private boolean bindsFixedHostPort() {
+            return hostPort != RANDOM_HOST_PORT;
+        }
+
         private void validateSelf() {
             if (containerPort <= 0 || containerPort > 65535) {
                 throw new IllegalArgumentException("containerPort must be in 1..65535");
             }
-            if (hostPort <= 0 || hostPort > 65535) {
-                throw new IllegalArgumentException("hostPort must be in 1..65535");
+            if (hostPort < 0 || hostPort > 65535) {
+                throw new IllegalArgumentException("hostPort must be in 0..65535 (0 for a random free port)");
             }
             if (connectTimeoutSeconds <= 0) {
                 throw new IllegalArgumentException("connectTimeoutSeconds must be > 0");

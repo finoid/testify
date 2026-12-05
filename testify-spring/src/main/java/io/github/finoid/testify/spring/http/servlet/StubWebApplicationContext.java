@@ -1,5 +1,6 @@
 package io.github.finoid.testify.spring.http.servlet;
 
+import io.github.finoid.testify.core.internal.Internal;
 import jakarta.servlet.ServletContext;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.BeanUtils;
@@ -29,7 +30,6 @@ import org.springframework.util.ClassUtils;
 import org.springframework.util.ObjectUtils;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.web.context.support.ServletContextResourcePatternResolver;
-import wiremock.org.apache.hc.core5.annotation.Internal;
 
 import java.io.IOException;
 import java.lang.annotation.Annotation;

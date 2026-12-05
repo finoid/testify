@@ -1,11 +1,11 @@
 package io.github.finoid.testify.spring.http.servlet;
 
+import io.github.finoid.testify.core.internal.Internal;
 import jakarta.validation.ValidationException;
 import org.apache.commons.logging.LogFactory;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
-import wiremock.org.apache.hc.core5.annotation.Internal;
 
 /**
  * A custom {@link LocalValidatorFactoryBean} that integrates with the Spring {@link ApplicationContext}.

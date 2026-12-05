@@ -1,3 +1,11 @@
+io.github.finoid.testify.snapshot.SnapshotterExtensionTest.givenScenarioAndMaskedFields_whenUserSnapshottedAsJson_thenAllFieldsMasked[masked]=[
+  {
+    "id" : "***MASKED***",
+    "name" : "***MASKED***"
+  }
+]
+
+
 io.github.finoid.testify.snapshot.SnapshotterExtensionTest.givenSnapshotter_whenUserSnapshottedAsBase64_thenSnapshotCreated=[
 VXNlcltpZD0xLCBuYW1lPUpvaG5d
 ]
