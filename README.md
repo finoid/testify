@@ -18,9 +18,10 @@ testing, and more - enabling efficient test automation.
   beans from other Testify modules.
 * **testify-testcontainers** - Testcontainers support, including JUnit extensions for MsSqlServer.
 
-## Spring Boot suport
+## Spring Boot support
 
-The `0.11.x` releases support Spring Boot 3, while `0.12.x` and later support Spring Boot 4. 
+The `0.11.x` releases support Spring Boot 3, while `0.12.x` and later support Spring Boot 4. From `0.16.0`, the library
+is built against Spring Boot 4.2.
 
 ## Examples
 

@@ -147,6 +147,11 @@ class StubWebApplicationContext implements WebApplicationContext {
     }
 
     @Override
+    public <T> T getBean(String name, ParameterizedTypeReference<T> typeReference) throws BeansException {
+        return this.beanFactory.getBean(name, typeReference);
+    }
+
+    @Override
     public <T> T getBean(Class<T> requiredType) throws BeansException {
         return this.beanFactory.getBean(requiredType);
     }
